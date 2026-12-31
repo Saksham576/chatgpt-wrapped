@@ -180,6 +180,12 @@ def count_words(text):
     return sum(1 for _ in COUNT_WORD_RE.finditer(text))
 
 
+def _opens_fence(line, fence):
+    # A backtick fence's info string cannot contain backticks, so a line like
+    # ```inline``` is prose with an inline snippet, not the start of a block.
+    return not (fence.group(1).startswith("`") and "`" in line[fence.end(1) :])
+
+
 def strip_fenced_blocks(text):
     lines = []
     active_fence = None
@@ -191,7 +197,7 @@ def strip_fenced_blocks(text):
                 if marker.startswith(active_fence) and line.strip() == marker:
                     active_fence = None
                 continue
-            if marker.startswith("`") and "`" in line[fence.end(1) :]:
+            if not _opens_fence(line, fence):
                 lines.append(line)
                 continue
             active_fence = marker
@@ -873,6 +879,8 @@ def analyze():
                     if active_fence:
                         if marker.startswith(active_fence) and line.strip() == marker:
                             active_fence = None
+                        continue
+                    if not _opens_fence(line, fence):
                         continue
                     active_fence = marker
                     code_language = fence.group(2).strip().lower() or "plain"
