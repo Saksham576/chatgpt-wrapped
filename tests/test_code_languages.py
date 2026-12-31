@@ -36,3 +36,20 @@ def test_inline_snippet_at_line_start_is_not_a_code_block(
     (tmp_path / "conversations.json").write_text(json.dumps(conversations), encoding="utf-8")
     monkeypatch.setattr(generator, "EXPORT", tmp_path)
     assert generator.analyze()["code_langs"] == {"python": 1}
+
+@pytest.mark.parametrize("generator", [generate_report, generate_wrapped])
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("```inline``` is short", {}),
+        ("~~~python\nx = 1\n~~~", {"python": 1}),
+    ],
+)
+def test_inline_only_and_tilde_fence(generator, text, expected, tmp_path, monkeypatch):
+    example = Path(__file__).resolve().parents[1] / "examples" / "synthetic-export"
+    conversations = json.loads((example / "conversations.json").read_text(encoding="utf-8"))
+    message = conversations[0]["mapping"]["assistant-1"]["message"]
+    message["content"]["parts"] = [text]
+    (tmp_path / "conversations.json").write_text(json.dumps(conversations), encoding="utf-8")
+    monkeypatch.setattr(generator, "EXPORT", tmp_path)
+    assert generator.analyze()["code_langs"] == expected
